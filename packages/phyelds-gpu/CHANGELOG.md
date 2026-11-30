@@ -1,3 +1,20 @@
+## [10.5.0](https://github.com/phyelds/phyelds/compare/10.4.0...10.5.0) (2026-11-30)
+
+### Features
+
+* **gpu:** reset some devices of a batch synchronous runtime ([#111](https://github.com/phyelds/phyelds/issues/111)) ([06d92aa](https://github.com/phyelds/phyelds/commit/06d92aa40ed20327fba761e58bfeee70e277e559)), closes [#108](https://github.com/phyelds/phyelds/issues/108) [#108](https://github.com/phyelds/phyelds/issues/108)
+* **gpu:** run synchronous rounds on a graph that changes between rounds ([#110](https://github.com/phyelds/phyelds/issues/110)) ([373987a](https://github.com/phyelds/phyelds/commit/373987a94d1f7e59c4f2f72a1c12df98003a34e2))
+* **gpu:** run wavefronts on a graph that changes over time ([#112](https://github.com/phyelds/phyelds/issues/112)) ([41ba46f](https://github.com/phyelds/phyelds/commit/41ba46f01f71f23582df7506a0f86fbfb65cca71)), closes [#106](https://github.com/phyelds/phyelds/issues/106) [#106](https://github.com/phyelds/phyelds/issues/106)
+
+### Performance improvements
+
+* **gpu:** search half the cells around each cell in radius_topology ([#113](https://github.com/phyelds/phyelds/issues/113)) ([09a3dce](https://github.com/phyelds/phyelds/commit/09a3dce5a92d478ee85cfe3fd08f353b062d7889)), closes [#107](https://github.com/phyelds/phyelds/issues/107) [#107](https://github.com/phyelds/phyelds/issues/107) [#107](https://github.com/phyelds/phyelds/issues/107) [#107](https://github.com/phyelds/phyelds/issues/107)
+
+### Build and continuous integration
+
+* **deps-dev:** bump the npm group with 2 updates ([#117](https://github.com/phyelds/phyelds/issues/117)) ([ef85cdb](https://github.com/phyelds/phyelds/commit/ef85cdbed19d126fe61bc8e80bcf46b4fb0c3bac))
+* run semantic release on node 26.13, as its plugins require ([#118](https://github.com/phyelds/phyelds/issues/118)) ([21bbf8a](https://github.com/phyelds/phyelds/commit/21bbf8a15e45cbb3a4fd96d55d0dd7f920f9d748))
+
 ## [10.4.0](https://github.com/phyelds/phyelds/compare/10.3.0...10.4.0) (2026-11-23)
 
 ### Features
