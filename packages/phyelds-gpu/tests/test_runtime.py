@@ -3,6 +3,7 @@ Synchronous rounds of every device at once, on a torch device: in each round, wh
 of each device on its own compute.
 """
 import math
+import operator
 import random
 
 import pytest
@@ -346,3 +347,53 @@ def test_batch_runtime_refuses_a_function_that_differs_from_device_to_device():
 
     with pytest.raises(TypeError, match="after the if"):
         together.run_round(batch_sensors)
+
+
+@aggregate
+def vectors_from_numbers():
+    vector = sense("vector")
+    _, received, send = exchange(0.0)  # numbers at first, vectors once the neighbors send them
+    total = received.with_local(vector).sum()
+    send(neighbors(local_id()).map(operator.lt, local_id()) * total)  # a number of each edge
+    kept, set_kept = remember(0.0)
+    return total, set_kept(neighbors(vector).sum(start=kept))
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_batch_runtime_aligns_numbers_of_the_devices_with_their_vectors_as_each_device_does(device):
+    topology, sensors, batch_sensors = _world(device)
+    vectors = torch.arange(COUNT * 3, dtype=torch.float64, device=device).view(COUNT, 3) % 5
+    for device_id in range(COUNT):
+        sensors[device_id]["vector"] = vectors[device_id]
+    batch_sensors["vector"] = vectors
+    alone = SynchronousRuntime(vectors_from_numbers)
+    together = BatchSynchronousRuntime(vectors_from_numbers, topology)
+
+    for _ in range(ROUNDS):
+        expected = alone.run_round(sensors, topology.to_neighbors())
+
+        actual = together.run_round(batch_sensors)
+
+        for index in range(2):
+            rows = torch.stack([torch.as_tensor(expected[device_id][index], dtype=torch.float64,
+                                                device=device).expand(3)
+                                for device_id in range(COUNT)])
+            assert torch.equal(actual[index].to(torch.float64), rows)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_batch_runtime_keeps_the_type_of_vectors_that_start_from_numbers_as_each_device_does(device):
+    topology, sensors, batch_sensors = _world(device)
+    vectors = torch.ones(COUNT, 3, dtype=torch.float32, device=device)
+    for device_id in range(COUNT):
+        sensors[device_id]["vector"] = vectors[device_id]
+    batch_sensors["vector"] = vectors
+    alone = SynchronousRuntime(vectors_from_numbers)
+    together = BatchSynchronousRuntime(vectors_from_numbers, topology)
+
+    for _ in range(ROUNDS):
+        expected = alone.run_round(sensors, topology.to_neighbors())
+
+        actual = together.run_round(batch_sensors)
+
+        assert [value.dtype for value in actual] == [value.dtype for value in expected[0]]

@@ -9,7 +9,7 @@ from typing import Any
 
 import torch
 
-from phyelds.gpu.tensors import as_rows, as_tensor, common, where_rows
+from phyelds.gpu.tensors import aligned, as_rows, as_tensor, common, where_rows
 from phyelds.gpu.topology import BatchEdges
 
 # The reductions a fold can run on a batch, told by the accumulator itself.
@@ -342,6 +342,7 @@ class BatchField:  # pylint: disable=too-many-public-methods  # the API of a fie
 
     def _binary(self, other: Any, op: Callable[[Any, Any], Any]) -> "BatchField":
         """``op`` of each entry and ``other``: a field, a value of each device, or one for all."""
+        op = _aligned_operator(op)
         if not isinstance(other, BatchField):
             return self.map(op, other)
         self.check_edges(other)
@@ -416,6 +417,13 @@ class BatchField:  # pylint: disable=too-many-public-methods  # the API of a fie
         if bool((ids != unset).all()):
             return ids
         return torch.where(ids != unset, ids.to(torch.float64), math.nan)
+
+
+def _aligned_operator(op: Callable[[Any, Any], Any]) -> Callable[[Any, Any], Any]:
+    """``op`` on its operands aligned on their rows: a number of an entry with its vector."""
+    def apply(first: Any, second: Any) -> Any:
+        return op(*aligned(first, second))
+    return apply
 
 
 def as_field(edges: BatchEdges, value: Any) -> BatchField:

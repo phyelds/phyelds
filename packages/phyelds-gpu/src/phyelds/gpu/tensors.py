@@ -60,11 +60,43 @@ def where_rows(mask: torch.Tensor, chosen: torch.Tensor, other: torch.Tensor) ->
 
 
 def common(*tensors: torch.Tensor) -> tuple[torch.Tensor, ...]:
-    """``tensors`` converted to the type that holds the values of all of them."""
-    dtype = tensors[0].dtype
+    """
+    ``tensors`` converted to the type that holds the values of all of them, and to the same
+    shape after their rows (see ``aligned``).
+
+    The type is the one torch gives to the values of a single row: a number of a device does
+    not widen the type of a vector of it, as ``0.0 + vector`` keeps the type of ``vector``.
+    """
+    row = torch.empty(tensors[0].shape[1:], dtype=tensors[0].dtype, device="meta")
     for tensor in tensors[1:]:
-        dtype = torch.promote_types(dtype, tensor.dtype)
-    return tuple(tensor.to(dtype) for tensor in tensors)
+        other = torch.empty(tensor.shape[1:], dtype=tensor.dtype, device="meta")
+        dtype = torch.result_type(row, other)
+        row = torch.empty(max(row.shape, other.shape, key=len), dtype=dtype, device="meta")
+    return aligned(*(tensor.to(row.dtype) for tensor in tensors))
+
+
+def aligned(*tensors: Any) -> tuple[Any, ...]:
+    """
+    ``tensors`` with the same shape after their rows: a value of a device repeats along the
+    dimensions it lacks, as a number of one device does with a vector of it.
+
+    The first dimension is the rows (devices or edges), so shapes align from the left,
+    unlike torch's broadcasting: rows of numbers ``[M]`` and of vectors ``[M, D]`` give two
+    ``[M, D]``. The number of rows of each tensor stays its own; values that are not tensors
+    and 0-dimensional tensors, one for all the rows, stay as they are.
+    """
+    rows = [tensor for tensor in tensors if isinstance(tensor, torch.Tensor) and tensor.ndim > 0]
+    if len({tensor.shape[1:] for tensor in rows}) <= 1:
+        return tuple(tensors)
+    ndim = max(tensor.ndim for tensor in rows)
+    shape = torch.broadcast_shapes(*(
+        tensor.shape[1:] + (1,) * (ndim - tensor.ndim) for tensor in rows
+    ))
+    return tuple(
+        tensor.reshape(*tensor.shape, *[1] * (ndim - tensor.ndim)).expand(tensor.shape[0], *shape)
+        if isinstance(tensor, torch.Tensor) and tensor.ndim > 0 else tensor
+        for tensor in tensors
+    )
 
 
 def _dtype(value: Any) -> torch.dtype | None:
