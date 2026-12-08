@@ -21,7 +21,10 @@ neighbors sent, choosing a branch. A `MutableEngine` runs them for one device;
 `phyelds.gpu.BatchEngine` runs them for a batch of devices, with tensors:
 
 - **Values**: each value of the program holds a row per device. A sensor is a tensor with
-  a row per device, or one value for all of them.
+  a row per device, or one value for all of them. Rows align from the left: where a
+  number of a device meets a vector of it, in a field, a fold, a branch or the state, the
+  number repeats along the vector, and the vector keeps its type, as on a device of its own. So
+  `exchange(0.0)` can carry vectors, and `received.sum()` adds them from zero.
 - **Neighborhoods**: `neighbors` and `exchange` give a `BatchField`: a value of each
   device, and one on each edge into it. It has the operations of `NeighborhoodField`, run
   for all the devices together. Sent through `exchange`, a field addresses each neighbor
@@ -125,6 +128,10 @@ Most programs run unchanged. A batch engine adds a few rules, all checked at run
   `parents.map(lambda parent: parent == my_id)`.
 - **Folds** take `operator.add`, `operator.mul`, `max`, `min`, and, on booleans,
   `operator.or_` and `operator.and_`; any other function raises `TypeError`.
+- **Arithmetic on the values of the devices** is torch's, which aligns shapes from the
+  right: a number of each device (`[N]`) times a vector of each (`[N, D]`) raises an
+  error, or mixes devices when `N` equals `D`. Combine them through a field, or in a
+  function of the device that knows its values.
 - **`None` is NaN**: a device for which a branch returns nothing gets NaN, which, as
   `None`, equals nothing.
 - **A variable left as different functions** by the branches of an `if` cannot be used
