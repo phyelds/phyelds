@@ -63,11 +63,16 @@ def common(*tensors: torch.Tensor) -> tuple[torch.Tensor, ...]:
     """
     ``tensors`` converted to the type that holds the values of all of them, and to the same
     shape after their rows (see ``aligned``).
+
+    The type is the one torch gives to the values of a single row: a number of a device does
+    not widen the type of a vector of it, as ``0.0 + vector`` keeps the type of ``vector``.
     """
-    dtype = tensors[0].dtype
+    row = torch.empty(tensors[0].shape[1:], dtype=tensors[0].dtype, device="meta")
     for tensor in tensors[1:]:
-        dtype = torch.promote_types(dtype, tensor.dtype)
-    return aligned(*(tensor.to(dtype) for tensor in tensors))
+        other = torch.empty(tensor.shape[1:], dtype=tensor.dtype, device="meta")
+        dtype = torch.result_type(row, other)
+        row = torch.empty(max(row.shape, other.shape, key=len), dtype=dtype, device="meta")
+    return aligned(*(tensor.to(row.dtype) for tensor in tensors))
 
 
 def aligned(*tensors: Any) -> tuple[Any, ...]:

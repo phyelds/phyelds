@@ -379,3 +379,21 @@ def test_batch_runtime_aligns_numbers_of_the_devices_with_their_vectors_as_each_
                                                 device=device).expand(3)
                                 for device_id in range(COUNT)])
             assert torch.equal(actual[index].to(torch.float64), rows)
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_batch_runtime_keeps_the_type_of_vectors_that_start_from_numbers_as_each_device_does(device):
+    topology, sensors, batch_sensors = _world(device)
+    vectors = torch.ones(COUNT, 3, dtype=torch.float32, device=device)
+    for device_id in range(COUNT):
+        sensors[device_id]["vector"] = vectors[device_id]
+    batch_sensors["vector"] = vectors
+    alone = SynchronousRuntime(vectors_from_numbers)
+    together = BatchSynchronousRuntime(vectors_from_numbers, topology)
+
+    for _ in range(ROUNDS):
+        expected = alone.run_round(sensors, topology.to_neighbors())
+
+        actual = together.run_round(batch_sensors)
+
+        assert [value.dtype for value in actual] == [value.dtype for value in expected[0]]

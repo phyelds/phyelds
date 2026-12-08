@@ -9,7 +9,7 @@ from typing import Any, Protocol
 import torch
 
 from phyelds.gpu.fields import BatchField, as_field, default_rows
-from phyelds.gpu.tensors import aligned, where_rows
+from phyelds.gpu.tensors import common, where_rows
 from phyelds.gpu.topology import BatchEdges, GraphTopology
 
 # A value of each device of a batch, and which devices hold one.
@@ -280,12 +280,10 @@ def _assigned(stored: torch.Tensor, index: torch.Tensor, values: torch.Tensor) -
     ``stored`` with ``values`` at ``index``, in a type and a shape that hold both: rows of
     numbers written with rows of vectors, or the opposite, become rows of vectors.
     """
-    if stored.dtype != values.dtype:
-        stored = stored.to(torch.promote_types(stored.dtype, values.dtype))
-    if stored.shape[1:] != values.shape[1:]:
-        stored, values = aligned(stored, values)
+    if stored.dtype != values.dtype or stored.shape[1:] != values.shape[1:]:
+        stored, values = common(stored, values)
         stored = stored.clone()
-    stored[index] = values.to(stored.dtype)
+    stored[index] = values
     return stored
 
 
