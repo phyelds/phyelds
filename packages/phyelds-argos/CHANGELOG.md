@@ -1,3 +1,14 @@
+## [10.5.1](https://github.com/phyelds/phyelds/compare/10.5.0...10.5.1) (2026-12-08)
+
+### Bug Fixes
+
+* **gpu:** combine numbers and vectors of the devices as a device does ([#122](https://github.com/phyelds/phyelds/issues/122)) ([70eb8bd](https://github.com/phyelds/phyelds/commit/70eb8bd55737c66380fdbc914a20c99bd10b0910))
+
+### Build and continuous integration
+
+* **deps-dev:** bump cross-spawn from 7.0.6 to 7.1.2 ([#121](https://github.com/phyelds/phyelds/issues/121)) ([377cb8b](https://github.com/phyelds/phyelds/commit/377cb8bc026005c1364e06afd7ab9d83f9ba668c))
+* **deps-dev:** bump filelock from 4.2.4 to 4.3.0 ([#120](https://github.com/phyelds/phyelds/issues/120)) ([939dfea](https://github.com/phyelds/phyelds/commit/939dfea713659d71d1e3a6b22a98efd3594e8f17))
+
 ## [10.5.0](https://github.com/phyelds/phyelds/compare/10.4.0...10.5.0) (2026-11-30)
 
 ### Features
