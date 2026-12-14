@@ -57,6 +57,46 @@ Here the drone moves with a [swarm behaviour](swarm.md); the
   what its function returned.
 - **`mission.to_mermaid()`**: the diagram of the declared transitions.
 
+### States in a class
+
+A machine can be an attribute of a class, whose methods are the functions of the states: the
+decorator is the same, written in the body of the class.
+
+```python
+class Drone:
+    mission = StateMachine("wait", "explore", "defend")
+
+    def __init__(self, speed: float):
+        self.speed = speed
+
+    @mission.state("wait", to=["explore", "defend"])
+    def wait(self):
+        if sense("attack"):
+            self.mission.go("defend", priority=math.inf)
+        elif sense("alarm"):
+            self.mission.go("explore")
+        return 0.0
+
+    @mission.state("explore", to=["defend"])
+    def explore(self):
+        if sense("attack"):
+            self.mission.go("defend", priority=math.inf)
+        return self.speed
+
+    @mission.state("defend")
+    def defend(self):
+        return 0.0
+
+drone = Drone(speed=2.0)
+state, velocity = drone.mission.run()
+```
+
+Each object reads its own copy of the machine, with the methods bound to it, so `self` is the
+drone and `self.mission.go` proposes from its round. The class reads the machine itself:
+`Drone.mission.to_mermaid()` draws the diagram without a drone, and `Drone.mission.window` is
+the default of the copies, which can set their own (`drone.mission.window = 600.0`). A subclass
+that overrides a method keeps its state; one that adds states declares a machine of its own.
+
 ---
 
 ## How it works
