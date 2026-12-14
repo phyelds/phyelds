@@ -175,3 +175,99 @@ def test_state_machine_stays_rather_than_going_to_an_earlier_state_with_the_lowe
         machine.go("idle")
 
     assert _run(setup_up_simulator(1), machine) == [("busy", None)]
+
+
+class _Alarm:
+    """The machine of ``_alarm_machine``, in a class: the functions of its states are methods."""
+
+    machine = StateMachine("idle", "active")
+
+    def __init__(self):
+        self.entered = 0
+
+    @machine.state("idle", to=["active"])
+    def idle(self):
+        if sense("source"):
+            self.machine.go("active")
+        return 0
+
+    @machine.state("active")
+    def active(self):
+        self.entered += 1
+        return counter()
+
+
+def test_state_machine_in_a_class_runs_its_methods_as_the_functions_of_its_states():
+    simulator = setup_up_simulator(5)
+    simulator.environment.nodes[0].data["source"] = True
+
+    results = _run(simulator, _Alarm().machine)
+
+    assert [state for state, _ in results] == ["active"] * 5
+
+
+def test_state_machine_in_a_class_is_the_same_machine_every_time_an_object_reads_it():
+    alarm = _Alarm()
+
+    assert alarm.machine is alarm.machine
+
+
+def test_state_machine_in_a_class_is_a_machine_of_its_own_for_every_object():
+    first, second = _Alarm(), _Alarm()
+    simulator = setup_up_simulator(2)
+    simulator.environment.nodes[0].data["source"] = True
+
+    _run(simulator, first.machine)
+
+    assert first.machine is not second.machine
+    assert first.entered > 0
+    assert second.entered == 0
+
+
+def test_state_machine_in_a_class_is_drawn_from_the_class_without_an_object():
+    assert _Alarm.machine.to_mermaid() == _alarm_machine().to_mermaid()
+
+
+def test_state_machine_in_a_class_has_a_window_of_its_own_for_every_object():
+    alarm = _Alarm()
+
+    alarm.machine.window = 5.0
+
+    assert _Alarm.machine.window is None
+    assert _Alarm().machine.window is None
+
+
+def test_state_machine_in_a_class_keeps_the_state_of_a_method_that_a_subclass_overrides():
+    class Louder(_Alarm):
+        def active(self):
+            return "loud"
+
+    simulator = setup_up_simulator(2)
+    simulator.environment.nodes[0].data["source"] = True
+
+    assert _run(simulator, Louder().machine) == [("active", "loud")] * 2
+
+
+def test_state_machine_in_a_class_leaves_the_decorated_method_as_it_was():
+    class Plain:
+        machine = StateMachine("idle")
+
+        @machine.state("idle")
+        def idle(self):
+            return "idle"
+
+    assert Plain().idle() == "idle"
+
+
+def test_state_machine_in_a_class_runs_functions_that_are_not_methods_as_they_are():
+    machine = StateMachine("idle", "done")
+
+    @machine.state("idle", to=["done"])
+    def idle():
+        machine.go("done")
+
+    class Holder:
+        shared = machine
+
+    assert Holder().shared is machine
+    assert _run(setup_up_simulator(2), Holder().shared) == [("done", None)] * 2
