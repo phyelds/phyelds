@@ -10,7 +10,6 @@ histories of their neighbors, so that a transition proposed by one device spread
 of them. Two devices that propose different transitions at once are in conflict: the one
 with the higher priority wins, then the greater state.
 """
-import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -233,13 +232,13 @@ class StateMachine:
         methods = self._names_of_methods(type(instance))
         if not methods:
             return self
-        bound = copy.copy(self)
+        bound = StateMachine(*self.states, window=self.window)
         bound._targets = dict(self._targets)
         bound._behaviours = {
             state: getattr(instance, methods[behaviour]) if behaviour in methods else behaviour
             for state, behaviour in self._behaviours.items()
         }
-        instance.__dict__[self._attribute] = bound
+        setattr(instance, self._attribute, bound)
         return bound
 
     def state(self, name: Any, *, to: Sequence[Any] | None = None) -> Callable:
