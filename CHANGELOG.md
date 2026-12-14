@@ -1,3 +1,13 @@
+## [10.6.0](https://github.com/phyelds/phyelds/compare/10.5.1...10.6.0) (2026-12-14)
+
+### Features
+
+* **experimental:** let a state machine be an attribute of a class ([#125](https://github.com/phyelds/phyelds/issues/125)) ([47196e3](https://github.com/phyelds/phyelds/commit/47196e3b2dc4e2984819ca5aafba4f46d358a173))
+
+### Build and continuous integration
+
+* **deps-dev:** bump the npm group across 1 directory with 2 updates ([#124](https://github.com/phyelds/phyelds/issues/124)) ([3cd1d6e](https://github.com/phyelds/phyelds/commit/3cd1d6e0ce8644060929f579f21f8d2b50a6833a))
+
 ## [10.5.1](https://github.com/phyelds/phyelds/compare/10.5.0...10.5.1) (2026-12-08)
 
 ### Bug Fixes
