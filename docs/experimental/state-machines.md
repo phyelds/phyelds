@@ -96,6 +96,7 @@ drone and `self.mission.go` proposes from its round. The class reads the machine
 `Drone.mission.to_mermaid()` draws the diagram without a drone, and `Drone.mission.window` is
 the default of the copies, which can set their own (`drone.mission.window = 600.0`). A subclass
 that overrides a method keeps its state; one that adds states declares a machine of its own.
+MicroPython has no `vars` or `__mro__`, which this needs: there, build the machine with functions.
 
 ---
 
