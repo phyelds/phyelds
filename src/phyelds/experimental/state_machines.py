@@ -10,6 +10,7 @@ histories of their neighbors, so that a transition proposed by one device spread
 of them. Two devices that propose different transitions at once are in conflict: the one
 with the higher priority wins, then the greater state.
 """
+import copy
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
@@ -214,6 +215,32 @@ class StateMachine:
         self._behaviours: dict[Any, Callable[[], Any]] = {}
         self._targets: dict[Any, tuple] = {}
         self._proposals: list[Next] | None = None
+        self._attribute: str | None = None
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self._attribute = name
+
+    def __get__(self, instance: object | None, owner: type | None = None) -> "StateMachine":
+        """
+        The machine of an object, when the machine is an attribute of its class.
+
+        The functions of the states are the methods of the class, decorated in its body: the
+        object gets a copy of the machine with the methods bound to it, which is the same
+        copy every time, and which keeps what a round proposes to itself.
+        """
+        if instance is None or self._attribute is None:
+            return self
+        methods = self._names_of_methods(type(instance))
+        if not methods:
+            return self
+        bound = copy.copy(self)
+        bound._targets = dict(self._targets)
+        bound._behaviours = {
+            state: getattr(instance, methods[behaviour]) if behaviour in methods else behaviour
+            for state, behaviour in self._behaviours.items()
+        }
+        instance.__dict__[self._attribute] = bound
+        return bound
 
     def state(self, name: Any, *, to: Sequence[Any] | None = None) -> Callable:
         """
@@ -309,6 +336,15 @@ class StateMachine:
         for source, targets in self._targets.items():
             lines.extend(f"    {_label(source)} --> {_label(target)}" for target in targets)
         return "\n".join(lines)
+
+    def _names_of_methods(self, cls: type) -> dict[Callable, str]:
+        """The name that ``cls`` gives to each function of a state defined in its body."""
+        names = {}
+        for klass in reversed(cls.__mro__):
+            for name, member in vars(klass).items():
+                if any(member is behaviour for behaviour in self._behaviours.values()):
+                    names[member] = name
+        return names
 
     def _index(self, state: Any) -> int:
         """The position of ``state`` among the states, which is what devices send."""
