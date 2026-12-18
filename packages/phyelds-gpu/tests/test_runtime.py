@@ -2,6 +2,7 @@
 Synchronous rounds of every device at once, on a torch device: in each round, what the rounds
 of each device on its own compute.
 """
+import gc
 import math
 import operator
 import random
@@ -15,7 +16,7 @@ from phyelds.libraries.device import local_id, sense, store
 from phyelds.libraries.gossip import gossip_max
 from phyelds.libraries.spreading import distance_to
 from phyelds.vm.synchronous import SynchronousRuntime
-from phyelds.gpu import BatchSynchronousRuntime, GraphTopology, radius_topology
+from phyelds.gpu import BatchEngine, BatchSynchronousRuntime, GraphTopology, radius_topology
 
 DEVICES = ["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"]
 COUNT, ROUNDS = 60, 8
@@ -235,6 +236,21 @@ def test_batch_runtime_keeps_the_outputs_of_each_device():
     values, stored = together.outputs["total"]
     assert stored.all()
     assert values.tolist() == [alone.outputs[device_id]["total"] for device_id in range(COUNT)]
+
+
+def test_batch_runtime_frees_the_engine_of_a_round_without_the_garbage_collector():
+    topology, _, batch_sensors = _world("cpu")
+    together = BatchSynchronousRuntime(branches, topology)
+    gc.collect()
+    gc.disable()
+    try:
+        together.run_round(batch_sensors)
+
+        engines = [kept for kept in gc.get_objects() if type(kept) is BatchEngine]
+    finally:
+        gc.enable()
+
+    assert not engines
 
 
 def test_batch_runtime_forgets_every_device_on_reset():
