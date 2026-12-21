@@ -10,16 +10,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import inspect
 import math
+import operator
 import sys
 from typing import Any, TypeVar
 
-from phyelds.calculus import aggregate, exchange
+from phyelds.calculus import aggregate, exchange, neighbors
 from phyelds.data import NeighborhoodField
 from phyelds.libraries.device import local_id
 from phyelds.libraries.distances import hops_distance
 from phyelds.libraries.utils import (
     PathValue,
-    accumulate_distance,
     non_looping_paths,
     path_coherence,
 )
@@ -61,30 +61,6 @@ def _normalize_accumulation(accumulation: Callable[..., T]) -> Callable[[float, 
     return accumulation
 
 
-def _best_bellman_ford_neighbor(
-    neighbor_entries: NeighborhoodField[tuple[float, T]],
-    distances: NeighborhoodField[float],
-    data: T,
-    accumulate_step: Callable[[float, float, T], T],
-    bounds: _MetricBounds,
-) -> tuple[float, T]:
-    """Select the shortest path offered by neighbors under Bellman-Ford."""
-    coerced = distances.coerce_in(bounds.bottom, bounds.top)
-    best_dist = bounds.top
-    best_val = data
-    for nid, (from_source, neighbor_val) in neighbor_entries.exclude_self().items():
-        edge = coerced.data.get(nid)
-        if edge is None or from_source >= bounds.top:
-            continue
-        total_dist = accumulate_distance(
-            bounds.bottom, bounds.top, from_source, edge, bounds.distance_accumulator
-        )
-        if total_dist < best_dist:
-            best_dist = total_dist
-            best_val = accumulate_step(from_source, edge, neighbor_val)
-    return best_dist, best_val
-
-
 @aggregate
 def _bellman_ford_cast(
     source: bool,
@@ -93,14 +69,32 @@ def _bellman_ford_cast(
     distances: NeighborhoodField[float],
     bounds: _MetricBounds,
 ) -> T:
-    """Run a single Bellman-Ford gradient cast step."""
-    top_entry: tuple[float, T] = (bounds.top, data)
-    _, neighbor_entries, send_state = exchange(top_entry)
-    best_peer = _best_bellman_ford_neighbor(
-        neighbor_entries, distances, data, accumulate_step, bounds
-    )
-    next_entry: tuple[float, T] = (bounds.bottom, data) if source else best_peer
-    return send_state(next_entry)[1]
+    """
+    Run a single Bellman-Ford gradient cast step.
+
+    Each device sends its distance from the nearest source and its data. A source keeps its
+    own; any other device takes the neighbor through which that distance is the shortest, its
+    parent, and changes the parent's data with ``accumulate_step``. The step uses only the
+    operations of fields, so it also runs on a batch of devices.
+    """
+    _, from_source, send_distance = exchange(bounds.top)
+    _, carried, send_data = exchange(data)
+    edges = distances.coerce_in(bounds.bottom, bounds.top)
+    through = bounds.distance_accumulator(from_source, edges).coerce_in(bounds.bottom, bounds.top)
+    is_parent = neighbors(local_id()).map(operator.eq, through.id_of_min(include_self=False))
+    distance = through.where(is_parent).min(include_self=False, default=bounds.top)
+    if source:
+        send_distance(bounds.bottom)
+        return send_data(data)
+    if distance < bounds.top:
+        send_distance(distance)
+        return send_data(accumulate_step(
+            from_source.where(is_parent).min(include_self=False),
+            edges.where(is_parent).min(include_self=False),
+            carried.where(is_parent).min(include_self=False),
+        ))
+    send_distance(bounds.top)
+    return send_data(data)
 
 
 def _select_anisotropic_paths(
@@ -175,7 +169,9 @@ def bellman_ford(
     Args:
         bottom: Zero-distance value at a source.
         top: Maximum distance bound.
-        distance_accumulator: Function combining two distances.
+        distance_accumulator: Function combining two distances. It receives the fields of
+            the distances of the neighbors and of the edges to them, so write it with
+            operators, as the default ``lambda a, b: a + b``.
 
     Returns:
         A pluggable ``SpreadingStrategy``.
@@ -292,6 +288,8 @@ def cast_from(
         data: Value produced at a source (and fallback when no source is reachable).
         accumulation: Transformation applied at each hop. May accept ``(neighbor_data)``,
             ``(edge_distance, neighbor_data)``, or ``(from_source, edge_distance, neighbor_data)``.
+            With the default strategy, ``cast_from`` also runs on a batch of devices, where
+            ``accumulation`` must compute elementwise, as ``lambda value: value + 1`` does.
         distances: Field of edge distances to neighbors. Defaults to ``hops_distance()``.
         strategy: Optional spreading strategy (``bellman_ford()`` or ``path_coherent()``).
 
