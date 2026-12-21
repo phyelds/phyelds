@@ -101,20 +101,6 @@ def shared_clock(clock: float | None = None) -> float:
     return send_clock(synchronized)
 
 
-def _compute_timer_step(
-    remaining: float,
-    elapsed: float,
-    duration: float,
-    periodic: bool,
-) -> tuple[float, float]:
-    """Return ``(next_stored_remaining, current_time_left)``."""
-    time_left = remaining - elapsed
-    if periodic and time_left <= 0.0:
-        return duration, time_left
-    clamped = max(0.0, time_left)
-    return clamped, time_left
-
-
 @aggregate
 def timer(
     duration: float,
@@ -136,10 +122,8 @@ def timer(
     """
     elapsed = delta_time(clock)
     remaining, set_remaining = remember(float(duration))
-    next_remaining, time_left = _compute_timer_step(
-        float(remaining), elapsed, float(duration), periodic
-    )
-    set_remaining(next_remaining)
+    time_left = remaining - elapsed
+    set_remaining(duration if periodic and time_left <= 0.0 else max(0.0, time_left))
     return time_left
 
 
@@ -220,9 +204,6 @@ def time_replicated(
     return _run_time_replicated(process, float(period), max_replicas, clock)
 
 
-_UNSET = object()
-
-
 @aggregate
 def delay(value: T, initial: T | None = None) -> T:
     """
@@ -254,11 +235,9 @@ def has_changed(value: T, *, initially: bool = False) -> bool:
     Returns:
         True if ``value`` changed since the last round, False otherwise.
     """
-    state, set_state = remember((_UNSET, False))
-    prev_value, initialized = state
-    changed = initially if not initialized else bool(prev_value != value)
-    set_state((value, True))
-    return changed
+    first = delay(False, initial=True)
+    previous = delay(value)
+    return initially if first else previous != value
 
 
 @aggregate

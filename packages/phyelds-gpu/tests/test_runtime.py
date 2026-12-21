@@ -12,8 +12,11 @@ import torch
 from phyelds.calculus import aggregate, exchange, neighbors, remember
 from phyelds.libraries.collect import collect_or, count_nodes, sum_values
 from phyelds.libraries.device import local_id, sense, store
-from phyelds.libraries.gossip import gossip_max
-from phyelds.libraries.spreading import broadcast, cast_from, distance_between, distance_to
+from phyelds.libraries.gossip import gossip_max, gossip_mean
+from phyelds.libraries.spreading import (
+    broadcast, cast_from, channel, distance_between, distance_to,
+)
+from phyelds.libraries.time import counter, has_changed, periodic_impulse, timer
 from phyelds.vm.synchronous import SynchronousRuntime
 from phyelds.gpu import BatchSynchronousRuntime, GraphTopology, radius_topology
 
@@ -126,9 +129,22 @@ def spreading():
     )
 
 
+@aggregate
+def numeric_state():
+    rounds = counter()
+    return (
+        channel(sense("source"), sense("value") == 3, 0.5),
+        gossip_mean(sense("value")),
+        timer(3.0, clock=rounds),
+        periodic_impulse(2.0, clock=rounds),
+        has_changed(sense("value") + rounds // 2),
+    )
+
+
 PROGRAMS = [
     libraries, branches, early_returns, expressions, state_in_branches, addressed_exchange,
     addressed_in_branches, truth_values, floats, spreading,
+    numeric_state,
 ]
 
 

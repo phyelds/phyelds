@@ -142,9 +142,15 @@ Most programs run unchanged. A batch engine adds a few rules, all checked at run
   from a dictionary has no rows: the collection strategies that build one,
   `point_to_point` and `multi_path`, do not run on a batch.
 - **Spreading** runs with its default strategy: `distance_to`, `cast_from`, `broadcast` and
-  `distance_between` spread numbers, or tuples of numbers, from the nearest source. The
-  accumulation of `cast_from` computes elementwise, as any callback; the `path_coherent`
-  strategy, which carries whole paths, does not run on a batch.
+  `distance_between` spread numbers from the nearest source. The accumulation of
+  `cast_from` computes elementwise, as any callback; the `path_coherent` strategy, which
+  carries whole paths, does not run on a batch.
+- **State is numbers**: a tuple of numbers is a vector of each device, so a program keeps
+  apart, in values of their own, what it would unpack. Hence `channel`, `gossip_mean`,
+  `any_node`, the operators of `logic` and those of `time` run on a batch. Not yet:
+  `elect_leader` and `elect_leaders` (one random draw would serve every device),
+  `stabilizing_gossip` and `time_replicated_gossip` (which align on a value of each
+  device), `path_coherent_gossip` and `summarize` (a fold with any function).
 
 Not supported yet: metric distances (`neighbors_distances`, which compares positions with
 `math.dist`), and devices joining or leaving.

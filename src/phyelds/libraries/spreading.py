@@ -364,11 +364,7 @@ def _run_channel(
     dist_target = float(distance_to(target, metric, strategy=strategy))
     dist_between = float(distance_between(source, target, metric, strategy=strategy))
     total = dist_source + dist_target
-    return (
-        math.isfinite(total)
-        and math.isfinite(dist_between)
-        and total <= dist_between + width + 1e-12
-    )
+    return total < math.inf and dist_between < math.inf and total <= dist_between + width + 1e-12
 
 
 def channel(
