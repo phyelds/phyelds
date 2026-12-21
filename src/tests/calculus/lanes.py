@@ -182,6 +182,11 @@ class LanesEngine(Engine):
             return super().branch(condition, if_true, if_false)
         return self._split(condition, if_true, if_false, aligned=True)
 
+    def as_float(self, value):
+        if not isinstance(value, Lanes):
+            return super().as_float(value)
+        return lane_wise(float, value)
+
     def choose(self, condition, if_true, if_false):
         if not isinstance(condition, Lanes):
             return super().choose(condition, if_true, if_false)

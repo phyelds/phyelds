@@ -30,9 +30,9 @@ neighbors sent, choosing a branch. A `MutableEngine` runs them for one device;
   for all the devices together. Sent through `exchange`, a field addresses each neighbor
   the value on the edge from it, or the default of the field if it has none there.
 - **Branches**: `@aggregate` rewrites the `if` statements, the conditional expressions,
-  `and`, `or`, `not`, `min` and `max` for a batch engine. Each side runs for the devices
-  taking it, with the alignment it has on a device of its own, and the values merge after
-  it.
+  `and`, `or`, `not`, `bool`, `min` and `max` for a batch engine. Each side runs for the
+  devices taking it, with the alignment it has on a device of its own, and the values merge
+  after it. `float(value)` gives the numbers of the devices as floats.
 - **The graph**: `radius_topology(positions, radius)` links the devices within `radius`,
   through a uniform grid on the tensors; `GraphTopology.from_neighbors` takes a mapping of
   neighbors instead.

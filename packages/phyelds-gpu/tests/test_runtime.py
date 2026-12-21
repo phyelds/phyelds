@@ -104,6 +104,18 @@ def addressed_in_branches():
 
 
 @aggregate
+def truth_values():
+    value = sense("value")
+    return bool(value), neighbors(bool(value > 1)).all(), not bool(value)
+
+
+@aggregate
+def floats():
+    value = sense("value")
+    return float(value), float(value > 1) / 2, neighbors(float(value)).sum() / 3
+
+
+@aggregate
 def spreading():
     source = sense("source")
     return (
@@ -116,7 +128,7 @@ def spreading():
 
 PROGRAMS = [
     libraries, branches, early_returns, expressions, state_in_branches, addressed_exchange,
-    addressed_in_branches, spreading,
+    addressed_in_branches, truth_values, floats, spreading,
 ]
 
 

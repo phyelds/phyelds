@@ -127,6 +127,18 @@ def scoped_names():
     return ratio, doubled, either
 
 
+@aggregate
+def truth_values():
+    value = sense("value")
+    return bool(value), neighbors(bool(value > 1)).all(), not bool(value)
+
+
+@aggregate
+def floats():
+    value = sense("value")
+    return float(value), float(value > 1) / 2, neighbors(float(value)).sum() / 3, float("inf")
+
+
 PROGRAMS = [
     without_locals,
     branches_assigning_locals,
@@ -135,6 +147,8 @@ PROGRAMS = [
     expressions,
     state_in_branches,
     libraries,
+    truth_values,
+    floats,
 ]
 
 

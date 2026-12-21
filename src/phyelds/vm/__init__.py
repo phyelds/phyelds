@@ -99,16 +99,16 @@ class EngineState:
         self.reads = set() if self.reads is None else self.reads
 
 
-class Engine(ABC):
+class Engine(ABC):  # pylint: disable=too-many-public-methods  # the operations of a round
     """
     Abstract base class for the engine. This class should be implemented by the user.
 
     Attributes:
         vectorized: Whether the engine runs many devices at once, each value holding one per
             device: ``@aggregate`` then rewrites the ``if`` statements, the conditional
-            expressions, ``and``, ``or``, ``not``, ``min`` and ``max`` into ``branch`` and
-            ``choose``, which run each side for the devices choosing it. ``False`` by
-            default: one device, plain Python.
+            expressions, ``and``, ``or``, ``not``, ``bool``, ``min`` and ``max`` into ``branch``
+            and ``choose``, which run each side for the devices choosing it, and ``float`` into
+            ``as_float``. ``False`` by default: one device, plain Python.
     """
 
     vectorized: bool = False
@@ -193,6 +193,20 @@ class Engine(ABC):
             What the side returns.
         """
         return if_true() if condition else if_false()
+
+    def as_float(self, value: Any) -> Any:
+        """
+        Convert ``value`` to a float, as ``float(value)`` does.
+
+        A batch engine converts a number of each device, keeping a row per device.
+
+        Args:
+            value: A number, or a number of each device.
+
+        Returns:
+            The same number as a float.
+        """
+        return float(value)
 
     def current_path(self) -> list:
         """
