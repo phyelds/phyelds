@@ -147,10 +147,13 @@ Most programs run unchanged. A batch engine adds a few rules, all checked at run
   carries whole paths, does not run on a batch.
 - **State is numbers**: a tuple of numbers is a vector of each device, so a program keeps
   apart, in values of their own, what it would unpack. Hence `channel`, `gossip_mean`,
-  `any_node`, the operators of `logic` and those of `time` run on a batch. Not yet:
-  `elect_leader` and `elect_leaders` (one random draw would serve every device),
-  `stabilizing_gossip` and `time_replicated_gossip` (which align on a value of each
-  device), `path_coherent_gossip` and `summarize` (a fold with any function).
+  `any_node`, the operators of `logic` and those of `time` run on a batch.
+- **Random numbers** come from `local_random()`, which draws one for each device, with
+  torch's generator (`torch.manual_seed`): `random.random()` would draw one for all of
+  them. `elect_leader` and `elect_leaders` draw with it, and run on a batch.
+- **Not on a batch yet**: `stabilizing_gossip` and `time_replicated_gossip` (which align on
+  a value of each device), `path_coherent_gossip` and `summarize` (a fold with any
+  function).
 
 Not supported yet: metric distances (`neighbors_distances`, which compares positions with
 `math.dist`), and devices joining or leaving.

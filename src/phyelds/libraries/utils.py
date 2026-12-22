@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import sys
 from typing import Any, Generic, TypeVar
 
+from phyelds import engine
 from phyelds.data import NeighborhoodField
 from phyelds.data.codec import register
 
@@ -247,3 +248,17 @@ def path_coherence(paths: Sequence[PathValue[T]]) -> list[PathValue[T]]:
         ):
             coherent.append(reference)
     return coherent
+
+
+def local_random() -> float:
+    """
+    Draw a random number in ``[0, 1)`` for the current device.
+
+    Use it in place of ``random.random()``: on a batch engine each device draws its own.
+    As any value computed at each round, it is drawn again at each round: keep the first
+    with ``remember(local_random())``.
+
+    Returns:
+        The number drawn.
+    """
+    return engine.get().random()

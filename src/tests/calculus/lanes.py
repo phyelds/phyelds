@@ -5,6 +5,7 @@ lockstep, entering alignment points only for the devices running the code, so ea
 sees the very paths, state and messages of a round on its own.
 """
 import operator
+import random
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from typing import Any
 
@@ -181,6 +182,9 @@ class LanesEngine(Engine):
         if not isinstance(condition, Lanes):
             return super().branch(condition, if_true, if_false)
         return self._split(condition, if_true, if_false, aligned=True)
+
+    def random(self):
+        return lane_wise(random.random)
 
     def as_float(self, value):
         if not isinstance(value, Lanes):

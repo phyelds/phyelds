@@ -154,11 +154,13 @@ The same holds for a mutable default argument (`def program(seen=[])`): as in Py
 
 ## Random values and other per-round surprises
 
-Because the program runs from the top at every round, calling `random.random()` directly produces a **new** random number in every round. If a device needs a stable random value (such as a tie-breaking UUID or priority), store it in `remember`:
+Because the program runs from the top at every round, calling `local_random()` directly produces a **new** random number in every round. If a device needs a stable random value (such as a tie-breaking UUID or priority), store it in `remember`:
 
 ```python
-priority, _ = remember(random.random())   # drawn in round 1, remembered afterwards
+priority, _ = remember(local_random())   # drawn in round 1, remembered afterwards
 ```
+
+`local_random()` (from `phyelds.libraries.utils`) is `random.random()` on a device; on a batch engine each device draws its own, where `random.random()` would draw one for all of them.
 
 The same applies to side effects: `print(...)`, logging, and file I/O execute on every device in every round. To expose a result to the outside world or simulator monitors, write it with `store(name, value)`.
 

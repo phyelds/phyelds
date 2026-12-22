@@ -5,7 +5,7 @@ Self-stabilizing leader election library with pluggable election strategies.
 from collections.abc import Callable
 from dataclasses import dataclass
 import math
-import random
+import operator
 from typing import Any, Tuple
 
 from phyelds.calculus import aggregate, exchange, neighbors, remember
@@ -14,7 +14,7 @@ from phyelds.data.codec import register
 from phyelds.libraries.device import local_id
 from phyelds.libraries.distances import hops_distance
 from phyelds.libraries.spreading import distance_to
-from phyelds.libraries.utils import min_with_default
+from phyelds.libraries.utils import local_random
 
 ElectionStrategy = Callable[[float, NeighborhoodField[float]], int | None]
 
@@ -132,10 +132,8 @@ def _uuid_election_step(
     distances: NeighborhoodField[float],
 ) -> int | None:
     """Run one step of UUID-based symmetry-breaking leader election."""
-    result: Tuple[float, int] = breaking_using_uids(random_uuid(), area, distances)
-    if result[0] == float("inf"):
-        return None
-    return result[1]
+    strength, leader = breaking_using_uids(random_uuid(), area, distances)
+    return None if strength == math.inf else leader
 
 
 def candidacy(strength: Any = None) -> ElectionStrategy:
@@ -260,7 +258,7 @@ def random_uuid() -> Tuple[float, int]:
         A tuple ``(random_value, device_id)``: the random number in ``[0, 1)`` is drawn
             on the first round, and the device ID breaks ties.
     """
-    value, _ = remember(random.random())
+    value, _ = remember(local_random())
     return value, local_id()
 
 
@@ -281,12 +279,14 @@ def breaking_using_uids(
     Returns:
         The identifier of the leader the current device follows after this round.
     """
-    lead, neighbors_lead, send_lead = exchange(uid)
-    potential: float = distance_to(lead == uid, distances)
-    new_lead: Tuple[float, int] = distance_competition(
-        potential, area, uid, neighbors_lead, distances
+    strength, device = uid
+    lead_strength, strengths, send_strength = exchange(strength)
+    lead_id, ids, send_id = exchange(device)
+    potential: float = distance_to(lead_strength == strength and lead_id == device, distances)
+    new_strength, new_id = distance_competition(
+        potential, area, uid, (strengths, ids), distances
     )
-    return send_lead(new_lead)
+    return send_strength(new_strength), send_id(new_id)
 
 
 @aggregate
@@ -294,20 +294,21 @@ def distance_competition(
     current_distance: float,
     area: float,
     uid: Tuple[float, int],
-    lead: Tuple[float, int] | NeighborhoodField[Tuple[float, int]],
+    lead: Tuple[NeighborhoodField[float], NeighborhoodField[int]],
     distances: NeighborhoodField[float],
 ) -> Tuple[float, int]:
     """
     Choose the next leader of the current device from those of its neighbors.
 
-    Identifiers are tuples, so they compare by random value and then by device ID,
-    which breaks ties.
+    Identifiers are pairs ``(random_value, device_id)``: they compare by random value,
+    and then by device ID, which breaks ties.
 
     Args:
         current_distance: The distance of the current device from its leader.
         area: The size of a leader's area, in the units of ``distances``.
         uid: The identifier of the current device.
-        lead: The identifier of the current leader (or the field of neighbor leaders).
+        lead: The leaders of the neighbors, as a field of their random values and one of
+            their device IDs.
         distances: Field of edge distances to neighbors.
 
     Returns:
@@ -317,15 +318,13 @@ def distance_competition(
             included) that are less than half of ``area`` from their leader, through the
             edge to them (``uid`` if there are none).
     """
-    inf: Tuple[float, int] = (float("inf"), uid[1])
-    neighbors_lead: NeighborhoodField[Tuple[float, int]] = (
-        lead if isinstance(lead, NeighborhoodField) else neighbors(lead)
-    )
-    condition: NeighborhoodField[bool] = (neighbors(current_distance) + distances) < (0.5 * area)
-    lead_filtered: list[Tuple[float, int]] = neighbors_lead.select(condition)
-    result: Tuple[float, int] = min_with_default(lead_filtered, uid)
+    strength, device = uid
+    strengths, ids = lead
+    near = (neighbors(current_distance) + distances) < (0.5 * area)
+    strongest = strengths.where(near).min(default=strength)
+    leader = ids.where(near & strengths.map(operator.eq, strongest)).min(default=device)
     if current_distance > area:
-        return uid
-    if current_distance >= (0.5 * area):
-        return inf
-    return result
+        strongest, leader = uid
+    elif current_distance >= (0.5 * area):
+        strongest, leader = math.inf, device
+    return strongest, leader

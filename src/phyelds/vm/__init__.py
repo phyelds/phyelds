@@ -195,18 +195,14 @@ class Engine(ABC):  # pylint: disable=too-many-public-methods  # the operations 
         return if_true() if condition else if_false()
 
     def as_float(self, value: Any) -> Any:
-        """
-        Convert ``value`` to a float, as ``float(value)`` does.
-
-        A batch engine converts a number of each device, keeping a row per device.
-
-        Args:
-            value: A number, or a number of each device.
-
-        Returns:
-            The same number as a float.
-        """
+        """``float(value)``; a batch engine converts the number of each device."""
         return float(value)
+
+    def random(self) -> Any:
+        """A random number in ``[0, 1)``; a batch engine draws one for each device."""
+        import random  # pylint: disable=import-outside-toplevel  # only programs that draw
+
+        return random.random()
 
     def current_path(self) -> list:
         """

@@ -12,11 +12,14 @@ import torch
 from phyelds.calculus import aggregate, exchange, neighbors, remember
 from phyelds.libraries.collect import collect_or, count_nodes, sum_values
 from phyelds.libraries.device import local_id, sense, store
+from phyelds.libraries.distances import hops_distance
 from phyelds.libraries.gossip import gossip_max, gossip_mean
+from phyelds.libraries.leader_election import breaking_using_uids, elect_leader
 from phyelds.libraries.spreading import (
     broadcast, cast_from, channel, distance_between, distance_to,
 )
 from phyelds.libraries.time import counter, has_changed, periodic_impulse, timer
+from phyelds.libraries.utils import local_random
 from phyelds.vm.synchronous import SynchronousRuntime
 from phyelds.gpu import BatchSynchronousRuntime, GraphTopology, radius_topology
 
@@ -141,10 +144,16 @@ def numeric_state():
     )
 
 
+@aggregate
+def election():
+    uid = (sense("value") / 4, local_id())
+    return breaking_using_uids(uid, 3.0, hops_distance())
+
+
 PROGRAMS = [
     libraries, branches, early_returns, expressions, state_in_branches, addressed_exchange,
     addressed_in_branches, truth_values, floats, spreading,
-    numeric_state,
+    numeric_state, election,
 ]
 
 
@@ -436,3 +445,34 @@ def test_batch_runtime_keeps_the_type_of_vectors_that_start_from_numbers_as_each
         actual = together.run_round(batch_sensors)
 
         assert [value.dtype for value in actual] == [value.dtype for value in expected[0]]
+
+
+@aggregate
+def _drawn_once():
+    value, _ = remember(local_random())
+    return value
+
+
+def test_batch_runtime_draws_a_random_number_for_each_device():
+    topology, _, batch_sensors = _world("cpu")
+    together = BatchSynchronousRuntime(_drawn_once, topology)
+
+    first = together.run_round(batch_sensors)
+    second = together.run_round(batch_sensors)
+
+    assert first.unique().numel() == COUNT
+    assert bool(((first >= 0.0) & (first < 1.0)).all())
+    assert torch.equal(first, second)
+
+
+def test_batch_runtime_elects_leaders_that_lead_themselves_with_a_random_number_for_each_device():
+    torch.manual_seed(0)
+    topology, _, batch_sensors = _world("cpu")
+    together = BatchSynchronousRuntime(lambda: elect_leader(3.0), topology)
+
+    for _ in range(3 * ROUNDS):
+        leaders = together.run_round(batch_sensors)
+
+    followed = leaders[~leaders.isnan()].long()  # NaN: no leader, as None on a device
+    assert torch.equal(leaders[followed].long(), followed)
+    assert 1 < followed.unique().numel() < COUNT
