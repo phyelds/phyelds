@@ -1,3 +1,14 @@
+## [10.7.0](https://github.com/phyelds/phyelds/compare/10.6.0...10.7.0) (2026-12-22)
+
+### Features
+
+* **libraries:** run time, gossip, logic and leader election on a batch ([#128](https://github.com/phyelds/phyelds/issues/128)) ([272587a](https://github.com/phyelds/phyelds/commit/272587ade29808f9b8f12c37f9c64ab132627990))
+* **spreading:** run cast_from with the operations of fields, also on a batch ([#127](https://github.com/phyelds/phyelds/issues/127)) ([e723b7b](https://github.com/phyelds/phyelds/commit/e723b7b080cd5c4fd4e75d50d3cfc5e0aa45447c))
+
+### Build and continuous integration
+
+* **deps-dev:** bump the npm group with 2 updates ([#126](https://github.com/phyelds/phyelds/issues/126)) ([2a578b8](https://github.com/phyelds/phyelds/commit/2a578b85884905e284815976ff8bbad5875545db))
+
 ## [10.6.0](https://github.com/phyelds/phyelds/compare/10.5.1...10.6.0) (2026-12-14)
 
 ### Features
