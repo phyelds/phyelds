@@ -65,6 +65,6 @@ Because of this:
 
 !!! tip "In short: rules for local state"
     - Store per-device persistent values in `remember(...)`, never in module-level Python globals.
-    - If a random number should be chosen once per device (e.g., a tie-breaking UUID), wrap it in `remember(random.random())`.
+    - If a random number should be chosen once per device (e.g., a tie-breaking UUID), wrap it in `remember(local_random())`.
     - Prefer immutable values (`tuple`, `frozenset`, frozen `dataclass`) inside `remember` so neighbors cannot accidentally mutate your state in the simulator.
     - See [Common pitfalls](../pitfalls.md) for examples.

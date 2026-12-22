@@ -279,7 +279,7 @@ def gossip_mean(value: float) -> float:
     """
     _, neighbor_estimates, send_estimate = exchange(float(value))
     peer_sum = float(neighbor_estimates.sum(include_self=False))
-    avg = (float(value) + peer_sum) / len(neighbor_estimates.data)
+    avg = (float(value) + peer_sum) / neighbor_estimates.count_matching(lambda _: True)
     return send_estimate(avg)
 
 

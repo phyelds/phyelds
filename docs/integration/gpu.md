@@ -30,9 +30,9 @@ neighbors sent, choosing a branch. A `MutableEngine` runs them for one device;
   for all the devices together. Sent through `exchange`, a field addresses each neighbor
   the value on the edge from it, or the default of the field if it has none there.
 - **Branches**: `@aggregate` rewrites the `if` statements, the conditional expressions,
-  `and`, `or`, `not`, `min` and `max` for a batch engine. Each side runs for the devices
-  taking it, with the alignment it has on a device of its own, and the values merge after
-  it.
+  `and`, `or`, `not`, `bool`, `min` and `max` for a batch engine. Each side runs for the
+  devices taking it, with the alignment it has on a device of its own, and the values merge
+  after it. `float(value)` gives the numbers of the devices as floats.
 - **The graph**: `radius_topology(positions, radius)` links the devices within `radius`,
   through a uniform grid on the tensors; `GraphTopology.from_neighbors` takes a mapping of
   neighbors instead.
@@ -142,9 +142,18 @@ Most programs run unchanged. A batch engine adds a few rules, all checked at run
   from a dictionary has no rows: the collection strategies that build one,
   `point_to_point` and `multi_path`, do not run on a batch.
 - **Spreading** runs with its default strategy: `distance_to`, `cast_from`, `broadcast` and
-  `distance_between` spread numbers, or tuples of numbers, from the nearest source. The
-  accumulation of `cast_from` computes elementwise, as any callback; the `path_coherent`
-  strategy, which carries whole paths, does not run on a batch.
+  `distance_between` spread numbers from the nearest source. The accumulation of
+  `cast_from` computes elementwise, as any callback; the `path_coherent` strategy, which
+  carries whole paths, does not run on a batch.
+- **State is numbers**: a tuple of numbers is a vector of each device, so a program keeps
+  apart, in values of their own, what it would unpack. Hence `channel`, `gossip_mean`,
+  `any_node`, the operators of `logic` and those of `time` run on a batch.
+- **Random numbers** come from `local_random()`, which draws one for each device, with
+  torch's generator (`torch.manual_seed`): `random.random()` would draw one for all of
+  them. `elect_leader` and `elect_leaders` draw with it, and run on a batch.
+- **Not on a batch yet**: `stabilizing_gossip` and `time_replicated_gossip` (which align on
+  a value of each device), `path_coherent_gossip` and `summarize` (a fold with any
+  function).
 
 Not supported yet: metric distances (`neighbors_distances`, which compares positions with
 `math.dist`), and devices joining or leaving.

@@ -194,6 +194,15 @@ class BatchEngine(Engine):  # pylint: disable=too-many-instance-attributes
             return super().choose(condition, if_true, if_false)
         return self._split(mask, if_true, if_false, aligned=False)
 
+    def as_float(self, value: Any) -> Any:
+        if isinstance(value, torch.Tensor):
+            return value.to(torch.float64)
+        return super().as_float(value)
+
+    def random(self) -> torch.Tensor:
+        devices = self.edges.devices
+        return torch.rand(devices.numel(), dtype=torch.float64, device=devices.device)
+
     def run(self, program: Callable[[], Any]) -> Any:
         """
         Run ``program`` once for the devices of the batch, with this engine as the current one.

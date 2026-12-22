@@ -5,8 +5,8 @@ A value may then hold one value per device, with no single truth value: the cont
 depends on truth values goes through the engine, which runs each side for the devices taking
 it. ``if`` statements become calls to ``_aligned_branch``, with their branches, and the code
 after them, moved into local functions that take and return the local variables; conditional
-expressions, ``and``, ``or``, ``not``, ``min`` and ``max`` become calls to ``_vector_*``
-helpers built on ``Engine.choose``.
+expressions, ``and``, ``or``, ``not``, ``bool``, ``min`` and ``max`` become calls to
+``_vector_*`` helpers built on ``Engine.choose``, and ``float`` on ``Engine.as_float``.
 
 The ``if`` statements inside loops, ``with`` and ``try`` stay as they are: their conditions
 must have a single truth value.
@@ -22,8 +22,16 @@ from phyelds.calculus.internal import _bound_to_its_scope, _calls_anything, _thu
 T = TypeVar("T")
 
 _PREFIX = "__phyelds_"
-# Builtins whose calls with many arguments compare them, and become choices.
-REWRITABLE_BUILTINS = frozenset({"min", "max"})
+# Builtins rewritten for many devices, by the arguments of the calls they rewrite: ``bool``
+# of one value, ``float`` of one value that is not a literal (``float("inf")`` stays), and
+# ``min`` and ``max`` of many.
+REWRITABLE_BUILTINS = frozenset({"bool", "float", "min", "max"})
+_ARGUMENTS: dict[str, Callable[[list[ast.expr]], bool]] = {
+    "bool": lambda arguments: len(arguments) == 1,
+    "float": lambda arguments: len(arguments) == 1 and not isinstance(arguments[0], ast.Constant),
+    "min": lambda arguments: len(arguments) >= 2,
+    "max": lambda arguments: len(arguments) >= 2,
+}
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
 
@@ -95,7 +103,7 @@ class _Expressions(ast.NodeTransformer):
         if (
             isinstance(function, ast.Name)
             and function.id in self.builtins
-            and len(node.args) >= 2
+            and _ARGUMENTS[function.id](node.args)
             and not node.keywords
             and not any(isinstance(argument, ast.Starred) for argument in node.args)
         ):
@@ -307,6 +315,16 @@ def _vector_not(value: Any) -> Any:
     return engine.get().choose(value, lambda: False, lambda: True)
 
 
+def _vector_bool(value: Any) -> Any:
+    """``bool(value)``, through the engine."""
+    return engine.get().choose(value, lambda: True, lambda: False)
+
+
+def _vector_float(value: Any) -> Any:
+    """``float(value)``, through the engine."""
+    return engine.get().as_float(value)
+
+
 def _vector_max(first: Any, *others: Any) -> Any:
     """``max(first, *others)``, through the engine: the first of the greatest."""
     result = first
@@ -332,6 +350,8 @@ HELPERS: dict[str, Callable[..., Any]] = {
     "_vector_and": _vector_and,
     "_vector_or": _vector_or,
     "_vector_not": _vector_not,
+    "_vector_bool": _vector_bool,
+    "_vector_float": _vector_float,
     "_vector_max": _vector_max,
     "_vector_min": _vector_min,
 }
