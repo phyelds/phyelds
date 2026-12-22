@@ -141,6 +141,10 @@ Most programs run unchanged. A batch engine adds a few rules, all checked at run
   `send(ids.map(operator.eq, parent))` to tell only the parent. A `NeighborhoodField` built
   from a dictionary has no rows: the collection strategies that build one,
   `point_to_point` and `multi_path`, do not run on a batch.
+- **Spreading** runs with its default strategy: `distance_to`, `cast_from`, `broadcast` and
+  `distance_between` spread numbers, or tuples of numbers, from the nearest source. The
+  accumulation of `cast_from` computes elementwise, as any callback; the `path_coherent`
+  strategy, which carries whole paths, does not run on a batch.
 
 Not supported yet: metric distances (`neighbors_distances`, which compares positions with
 `math.dist`), and devices joining or leaving.

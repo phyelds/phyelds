@@ -13,7 +13,7 @@ from phyelds.calculus import aggregate, exchange, neighbors, remember
 from phyelds.libraries.collect import collect_or, count_nodes, sum_values
 from phyelds.libraries.device import local_id, sense, store
 from phyelds.libraries.gossip import gossip_max
-from phyelds.libraries.spreading import distance_to
+from phyelds.libraries.spreading import broadcast, cast_from, distance_between, distance_to
 from phyelds.vm.synchronous import SynchronousRuntime
 from phyelds.gpu import BatchSynchronousRuntime, GraphTopology, radius_topology
 
@@ -103,9 +103,20 @@ def addressed_in_branches():
     return received.sum()
 
 
+@aggregate
+def spreading():
+    source = sense("source")
+    return (
+        broadcast(source, sense("value")),
+        cast_from(source, sense("value"), lambda value: value + 1),
+        cast_from(source, 0.0, lambda from_source, edge, value: value + edge),
+        distance_between(source, sense("value") == 3),
+    )
+
+
 PROGRAMS = [
     libraries, branches, early_returns, expressions, state_in_branches, addressed_exchange,
-    addressed_in_branches,
+    addressed_in_branches, spreading,
 ]
 
 
