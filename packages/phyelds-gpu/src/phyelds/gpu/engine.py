@@ -9,6 +9,7 @@ its ``branch`` and ``choose``, which run each side for the devices taking it.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+import weakref
 
 import torch
 
@@ -40,7 +41,9 @@ class BatchContext(NodeContext):
         self, devices: torch.Tensor, sensors: Mapping[str, Any], batch_engine: "BatchEngine"
     ):
         super().__init__(devices, dict(sensors))
-        self._engine = batch_engine
+        # The engine holds its context: a strong reference back would keep every round in a
+        # cycle, with all its tensors, until the garbage collector runs.
+        self._engine = weakref.ref(batch_engine)
         self.stored: dict[str, Rows] = {}
         """What the devices stored, by name: a value of each device and whether it stored one."""
 
@@ -51,7 +54,7 @@ class BatchContext(NodeContext):
         return value
 
     def store(self, output_name: str, value: Any) -> None:
-        running = self._engine.running
+        running = self._engine().running
         values = as_rows(value, running.numel(), running.device)
         previous = self.stored.get(output_name)
         if previous is None:
